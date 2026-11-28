@@ -12,6 +12,7 @@ from .serializers import (
     UserSerializer, RegisterSerializer, AuthorSerializer, GenreSerializer,
     PublisherSerializer, BookSerializer, BookCopySerializer,
     ReservationSerializer, LoanSerializer, FineSerializer,
+    AdminUserCreateSerializer,  # <- ДОБАВИЛИ ИМПОРТ
 )
 
 
@@ -28,8 +29,12 @@ class RegisterViewSet(viewsets.GenericViewSet):
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by('id')
-    serializer_class = UserSerializer
     permission_classes = [IsAdminRole]
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return AdminUserCreateSerializer
+        return UserSerializer
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def me(self, request):
@@ -141,6 +146,12 @@ class LoanViewSet(viewsets.ModelViewSet):
         )
         copy.status = BookCopy.STATUS_LOANED
         copy.save()
+
+        Reservation.objects.filter(
+            copy=copy,
+            status__in=[Reservation.STATUS_PENDING, Reservation.STATUS_CONFIRMED]
+        ).update(status=Reservation.STATUS_CANCELLED)
+
         return Response(LoanSerializer(loan).data, status=201)
 
     @action(detail=True, methods=['post'], permission_classes=[IsLibrarianOrAdmin])

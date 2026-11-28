@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import axios from 'axios';
 import { AuthProvider, AuthContext } from './context/AuthContext';
 import Login from './pages/Login';
+import LibrarianPanel from './pages/LibrarianPanel';
+import AdminPanel from './pages/AdminPanel';
 import './index.css';
 
 const api = axios.create({ baseURL: 'http://127.0.0.1:8000/api' });
@@ -30,7 +32,7 @@ function Catalog() {
     try {
       await axios.post('http://127.0.0.1:8000/api/reservations/', { copy: copyId });
       alert('Книга успешно забронирована!');
-      fetchBooks(); // Обновляем список, чтобы статус изменился
+      fetchBooks();
     } catch (err) {
       alert('Ошибка бронирования: ' + (err.response?.data?.copy || 'Попробуйте позже'));
     }
@@ -89,7 +91,19 @@ function Navbar() {
   const { user, logout } = useContext(AuthContext);
   return (
     <header className="navbar">
-      <h2>Библиотека ВУЗа</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <h2>Библиотека ВУЗа</h2>
+        <Link to="/">Каталог</Link>
+
+        {(user?.role === 'librarian' || user?.role === 'admin') && (
+          <Link to="/librarian" style={{ color: '#f1c40f', fontWeight: 'bold' }}>Панель библиотекаря</Link>
+        )}
+
+        {user?.role === 'admin' && (
+          <Link to="/admin" style={{ color: '#e74c3c', fontWeight: 'bold' }}>Панель админа</Link>
+        )}
+      </div>
+
       <div>
         {user ? (
           <>
@@ -112,6 +126,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Catalog />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/librarian" element={<LibrarianPanel />} />
+          <Route path="/admin" element={<AdminPanel />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
