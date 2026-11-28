@@ -1,18 +1,40 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useContext } from 'react';
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import axios from 'axios';
+import { AuthProvider, AuthContext } from './context/AuthContext';
+import Login from './pages/Login';
 import './index.css';
 
 const api = axios.create({ baseURL: 'http://127.0.0.1:8000/api' });
 
-function App() {
+function Catalog() {
   const [books, setBooks] = useState([]);
   const [search, setSearch] = useState('');
+  const { user } = useContext(AuthContext);
 
-  useEffect(() => {
+  const fetchBooks = () => {
     api.get('/books/')
       .then(res => setBooks(res.data))
       .catch(err => console.error(err));
+  };
+
+  useEffect(() => {
+    fetchBooks();
   }, []);
+
+  const handleReserve = async (copyId) => {
+    if (!user) {
+      alert('Для бронирования нужно войти в систему!');
+      return;
+    }
+    try {
+      await axios.post('http://127.0.0.1:8000/api/reservations/', { copy: copyId });
+      alert('Книга успешно забронирована!');
+      fetchBooks(); // Обновляем список, чтобы статус изменился
+    } catch (err) {
+      alert('Ошибка бронирования: ' + (err.response?.data?.copy || 'Попробуйте позже'));
+    }
+  };
 
   const filteredBooks = books.filter(b =>
     b.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -20,52 +42,79 @@ function App() {
   );
 
   return (
-    <div>
-      <header className="navbar">
-        <h2>Библиотека ВУЗа</h2>
-        <div>
-          <a href="#">Вход для сотрудников</a>
-        </div>
-      </header>
+    <main className="container">
+      <h1>Каталог книг</h1>
+      <input
+        type="text"
+        placeholder="Поиск по названию или автору..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
 
-      <main className="container">
-        <h1>Каталог книг</h1>
-        <input
-          type="text"
-          placeholder="Поиск по названию или автору..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div style={{ marginTop: '20px' }}>
+        {filteredBooks.map(book => (
+          <div key={book.id} className="card">
+            <h3>{book.title} ({book.year})</h3>
+            <p><strong>Автор:</strong> {book.authors.map(a => `${a.first_name} ${a.last_name}`).join(', ') || 'Не указан'}</p>
+            <p><strong>Жанр:</strong> {book.genre_name || 'Не указан'}</p>
+            <p>{book.annotation}</p>
 
-        <div style={{ marginTop: '20px' }}>
-          {filteredBooks.map(book => (
-            <div key={book.id} className="card">
-              <h3>{book.title} ({book.year})</h3>
-              <p><strong>Автор:</strong> {book.authors.map(a => `${a.first_name} ${a.last_name}`).join(', ') || 'Не указан'}</p>
-              <p><strong>Жанр:</strong> {book.genre_name || 'Не указан'}</p>
-              <p>{book.annotation}</p>
+            <div style={{ marginTop: '15px' }}>
+              <strong>Экземпляры в фонде:</strong> {book.copies.length}
+              (Доступно: {book.available_count})
 
-              <div style={{ marginTop: '15px' }}>
-                <strong>Экземпляры в фонде:</strong> {book.copies.length}
-                (Доступно: {book.available_count})
-
-                <div style={{ marginTop: '10px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  {book.copies.map(copy => (
-                    <span key={copy.id} className={`badge ${copy.status}`}>
-                      {copy.inventory_number} — {copy.status === 'available' ? 'Доступен' : 'Выдан'}
+              <div style={{ marginTop: '10px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {book.copies.map(copy => (
+                  <div key={copy.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span className={`badge ${copy.status}`}>
+                      {copy.inventory_number} — {copy.status === 'available' ? 'Доступен' : 'Занят'}
                     </span>
-                  ))}
-                </div>
+                    {copy.status === 'available' && (
+                      <button onClick={() => handleReserve(copy.id)} style={{ padding: '4px 8px', fontSize: '12px' }}>
+                        Забронировать
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-
-              {book.available_count > 0 && (
-                <button style={{ marginTop: '15px' }}>Забронировать</button>
-              )}
             </div>
-          ))}
-        </div>
-      </main>
-    </div>
+          </div>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function Navbar() {
+  const { user, logout } = useContext(AuthContext);
+  return (
+    <header className="navbar">
+      <h2>Библиотека ВУЗа</h2>
+      <div>
+        {user ? (
+          <>
+            <span>Привет, {user.username} ({user.role})</span>
+            <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>Выйти</a>
+          </>
+        ) : (
+          <Link to="/login">Войти</Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<Catalog />} />
+          <Route path="/login" element={<Login />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 
