@@ -31,7 +31,24 @@
 
 ## Быстрый запуск
 
-Раздел будет заполнен после реализации backend и frontend.
+### Требования
+- Python 3.10+
+- Node.js 18+
+- Git
+
+### 1. Backend (Django)
+```bash
+cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate
+# Mac/Linux: source venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+# (При необходимости отредактируйте .env)
+python manage.py migrate
+python manage.py populate_db  # Загрузка демо-данных
+python manage.py runserver
 
 ## Документация
 
